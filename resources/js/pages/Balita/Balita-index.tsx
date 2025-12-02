@@ -1,0 +1,563 @@
+import React, { useState } from "react";
+import { router, usePage } from "@inertiajs/react";
+import type { PageProps as InertiaPageProps } from '@inertiajs/core';
+import {
+  Edit2,
+  Trash2,
+  Save,
+  XCircle,
+  PlusCircle,
+  Eye,
+  Heart,
+  Users,
+  Activity,
+  BarChart3,
+  FileText,
+  UserCog,
+  MapPin,
+  Clock,
+  TrendingUp,
+  BookOpen,
+} from "lucide-react";
+
+interface Balita {
+  id: number;
+  nama: string;
+  jenis_kelamin: "L" | "P";
+  tanggal_lahir: string;
+  keluarga_id: number;
+}
+
+interface CustomPageProps extends InertiaPageProps {
+  balitas: Balita[];
+  flash?: {
+    success?: string;
+    error?: string;
+  };
+  errors?: Record<string, string>;
+}
+
+export default function BalitaIndex() {
+  const { balitas = [], flash, errors } = usePage<CustomPageProps>().props;
+
+  const [mode, setMode] = useState<"tampil" | "tambah">("tampil");
+  const [menuAktif, setMenuAktif] = useState<
+    "balita" | "ibu" | "ayah" | "keluarga" | "pengukuran" |
+    "petugas" | "desa" | "rekap" | "riwayat" | "gizi" | "stunting"
+  >("balita");
+
+  const [namaBaru, setNamaBaru] = useState("");
+  const [kelaminBaru, setKelaminBaru] = useState<"L" | "P">("L");
+  const [tglBaru, setTglBaru] = useState("");
+  const [keluargaBaru, setKeluargaBaru] = useState("");
+
+  const [editId, setEditId] = useState<number | null>(null);
+  const [editData, setEditData] = useState<Partial<Balita>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const menuItems = [
+    { key: "balita", label: "Data Anak", icon: Heart, color: "from-pink-500 to-rose-500" },
+    { key: "ibu", label: "Data Ibu", icon: Users, color: "from-purple-500 to-pink-500" },
+    { key: "ayah", label: "Data Ayah", icon: Users, color: "from-blue-500 to-cyan-500" },
+    { key: "keluarga", label: "Data Keluarga", icon: Users, color: "from-green-500 to-emerald-500" },
+    { key: "pengukuran", label: "Pengukuran", icon: Activity, color: "from-orange-500 to-yellow-500" },
+    { key: "petugas", label: "Petugas", icon: UserCog, color: "from-indigo-500 to-purple-500" },
+    { key: "desa", label: "Desa", icon: MapPin, color: "from-teal-500 to-green-500" },
+    { key: "rekap", label: "Rekap Data", icon: BarChart3, color: "from-violet-500 to-purple-500" },
+    { key: "riwayat", label: "Riwayat", icon: Clock, color: "from-amber-500 to-orange-500" },
+    { key: "gizi", label: "Status Gizi", icon: TrendingUp, color: "from-emerald-500 to-teal-500" },
+    { key: "stunting", label: "Pendataan Stunting", icon: BookOpen, color: "from-red-500 to-pink-500" },
+  ];
+
+  const handleAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+
+    router.post(
+      "/balitas",
+      {
+        nama: namaBaru,
+        jenis_kelamin: kelaminBaru,
+        tanggal_lahir: tglBaru,
+        keluarga_id: parseInt(keluargaBaru),
+      },
+      {
+        onSuccess: () => {
+          setNamaBaru("");
+          setKelaminBaru("L");
+          setTglBaru("");
+          setKeluargaBaru("");
+          setMode("tampil");
+        },
+        onError: (errors) => {
+          console.error("Validation errors:", errors);
+        },
+        onFinish: () => {
+          setIsSubmitting(false);
+        },
+      }
+    );
+  };
+
+  const handleEdit = (b: Balita) => {
+    setEditId(b.id);
+    setEditData({ ...b });
+  };
+
+  const handleSave = (id: number) => {
+    setIsSubmitting(true);
+
+    router.put(
+      `/balitas/${id}`,
+      {
+        nama: editData.nama,
+        jenis_kelamin: editData.jenis_kelamin,
+        tanggal_lahir: editData.tanggal_lahir,
+        keluarga_id: editData.keluarga_id,
+      },
+      {
+        onSuccess: () => {
+  setEditId(null);
+  setEditData({});
+
+  // ✅ TAMBAHKAN INI
+  router.reload({ only: ['balitas', 'flash'] });
+},
+        onError: (errors) => {
+          console.error("Update errors:", errors);
+        },
+        onFinish: () => {
+          setIsSubmitting(false);
+        },
+      }
+    );
+  };
+
+  const handleDelete = (id: number) => {
+  if (confirm("Hapus data ini?")) {
+    router.delete(`/balitas/${id}`, {
+      onSuccess: () => {
+
+        router.reload({ only: ['balitas', 'flash'] });
+      },
+      onError: (errors) => {
+        console.error("Delete error:", errors);
+      },
+    });
+  }
+};
+  return (
+    <div className="flex min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+
+      {/* FLASH MESSAGES */}
+      {flash?.success && (
+        <div className="fixed top-6 right-6 bg-gradient-to-r from-green-500 to-emerald-600 text-white px-6 py-4 rounded-xl shadow-2xl z-50 animate-[slideInRight_0.3s_ease-out] flex items-center gap-3">
+          <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
+          <span className="font-medium">{flash.success}</span>
+        </div>
+      )}
+
+      {flash?.error && (
+        <div className="fixed top-6 right-6 bg-gradient-to-r from-red-500 to-rose-600 text-white px-6 py-4 rounded-xl shadow-2xl z-50 animate-[slideInRight_0.3s_ease-out] flex items-center gap-3">
+          <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
+          <span className="font-medium">{flash.error}</span>
+        </div>
+      )}
+
+      {/* SIDEBAR */}
+      <aside className="w-72 bg-white/70 backdrop-blur-xl shadow-2xl border-r border-white/20 p-6 relative overflow-hidden">
+        {/* Decorative elements */}
+        <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-blue-400/20 to-purple-400/20 rounded-full blur-3xl"></div>
+        <div className="absolute bottom-0 left-0 w-40 h-40 bg-gradient-to-tr from-pink-400/20 to-orange-400/20 rounded-full blur-3xl"></div>
+
+        <div className="relative z-10">
+          {/* Logo Section */}
+          <div className="mb-8 p-4 bg-gradient-to-br from-blue-600 to-purple-600 rounded-2xl shadow-lg transform hover:scale-105 transition-transform duration-300">
+            <h1 className="text-white leading-tight">
+              <span className="text-2xl font-bold block mb-1">ACAS</span>
+              <span className="text-xs font-medium opacity-90 block">All Care About Stunting</span>
+            </h1>
+          </div>
+
+          {/* Navigation */}
+          <nav className="space-y-1.5">
+            {menuItems.map(({ key, label, icon: Icon, color }) => (
+              <button
+                key={key}
+                onClick={() => setMenuAktif(key as any)}
+                className={`
+                  group w-full px-4 py-3.5 rounded-xl text-left font-medium transition-all duration-300 relative overflow-hidden
+                  ${menuAktif === key
+                    ? `bg-gradient-to-r ${color} text-white shadow-lg scale-105`
+                    : "hover:bg-gray-100/80 text-gray-700 hover:scale-102"}
+                `}
+              >
+                <div className="flex items-center gap-3 relative z-10">
+                  <Icon size={20} className={menuAktif === key ? "animate-pulse" : ""} />
+                  <span className="text-sm">{label}</span>
+                </div>
+                {menuAktif === key && (
+                  <div className="absolute inset-0 bg-white/20 animate-pulse"></div>
+                )}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </aside>
+
+      {/* MAIN */}
+      <main className="flex-1 p-8">
+        {menuAktif === "balita" && (
+          <div className="bg-white/80 backdrop-blur-xl rounded-3xl p-8 shadow-2xl border border-white/20 relative overflow-hidden">
+
+            {/* Decorative Background */}
+            <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-blue-400/10 to-purple-400/10 rounded-full blur-3xl"></div>
+            <div className="absolute bottom-0 left-0 w-80 h-80 bg-gradient-to-tr from-pink-400/10 to-orange-400/10 rounded-full blur-3xl"></div>
+
+            <div className="relative z-10">
+              {/* Header */}
+              <div className="flex justify-between items-center mb-8 pb-6 border-b-2 border-gradient">
+                <div>
+                  <h2 className="text-4xl font-extrabold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+                    Data Anak
+                  </h2>
+                  <p className="text-gray-500 text-sm mt-1">
+                    Kelola data anak dengan mudah • Total: {balitas.length} data
+                 </p>
+                </div>
+
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setMode("tampil")}
+                    className={`
+                      px-6 py-3 rounded-xl flex items-center gap-2 font-semibold shadow-lg transition-all duration-300
+                      ${mode === "tampil"
+                        ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white scale-105 shadow-blue-300"
+                        : "bg-gray-100 text-gray-600 hover:bg-gray-200"}
+                    `}
+                  >
+                    <Eye size={18} /> Tampil
+                  </button>
+
+                  <button
+                    onClick={() => setMode("tambah")}
+                    className={`
+                      px-6 py-3 rounded-xl flex items-center gap-2 font-semibold shadow-lg transition-all duration-300
+                      ${mode === "tambah"
+                        ? "bg-gradient-to-r from-green-600 to-emerald-700 text-white scale-105 shadow-green-300"
+                        : "bg-gray-100 text-gray-600 hover:bg-gray-200"}
+                    `}
+                  >
+                    <PlusCircle size={18} /> Tambah
+                  </button>
+                </div>
+              </div>
+
+              {/* FORM TAMBAH */}
+              {mode === "tambah" && (
+                <div className="bg-gradient-to-br from-white to-blue-50/50 rounded-2xl p-8 shadow-xl border border-blue-100 animate-[fadeIn_0.3s_ease-out]">
+                  <h3 className="text-xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                    <PlusCircle className="text-green-600" />
+                    Tambah Data Baru
+                  </h3>
+
+                  <form onSubmit={handleAdd} className="grid grid-cols-2 gap-6">
+
+                    {/* Validation Errors Display */}
+                    {errors && Object.keys(errors).length > 0 && (
+                      <div className="col-span-2 bg-red-50 border-l-4 border-red-500 text-red-700 px-5 py-4 rounded-lg shadow-sm">
+                        <ul className="list-disc list-inside space-y-1">
+                          {Object.entries(errors).map(([key, message]) => (
+                            <li key={key} className="text-sm">{message}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    <div className="group">
+                      <label className="font-semibold text-gray-700 mb-2 block text-sm">Nama Balita</label>
+                      <input
+                        className={`w-full p-3 border-2 rounded-xl shadow-sm transition-all duration-300
+                          focus:ring-4 focus:ring-blue-200 focus:border-blue-400 outline-none
+                          ${errors?.nama ? 'border-red-400 bg-red-50' : 'border-gray-200 group-hover:border-blue-300'}`}
+                        value={namaBaru}
+                        onChange={(e) => setNamaBaru(e.target.value)}
+                        placeholder="Masukkan nama..."
+                        required
+                      />
+                      {errors?.nama && (
+                        <p className="text-red-500 text-xs mt-1.5 flex items-center gap-1">
+                          <span className="w-1 h-1 bg-red-500 rounded-full"></span>
+                          {errors.nama}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="group">
+                      <label className="font-semibold text-gray-700 mb-2 block text-sm">Jenis Kelamin</label>
+                      <select
+                        className={`w-full p-3 border-2 rounded-xl shadow-sm transition-all duration-300
+                          focus:ring-4 focus:ring-blue-200 focus:border-blue-400 outline-none
+                          ${errors?.jenis_kelamin ? 'border-red-400 bg-red-50' : 'border-gray-200 group-hover:border-blue-300'}`}
+                        value={kelaminBaru}
+                        onChange={(e) => setKelaminBaru(e.target.value as "L" | "P")}
+                      >
+                        <option value="L">👦 Laki-laki</option>
+                        <option value="P">👧 Perempuan</option>
+                      </select>
+                      {errors?.jenis_kelamin && (
+                        <p className="text-red-500 text-xs mt-1.5">{errors.jenis_kelamin}</p>
+                      )}
+                    </div>
+
+                    <div className="group">
+                      <label className="font-semibold text-gray-700 mb-2 block text-sm">Tanggal Lahir</label>
+                      <input
+                        type="date"
+                        className={`w-full p-3 border-2 rounded-xl shadow-sm transition-all duration-300
+                          focus:ring-4 focus:ring-blue-200 focus:border-blue-400 outline-none
+                          ${errors?.tanggal_lahir ? 'border-red-400 bg-red-50' : 'border-gray-200 group-hover:border-blue-300'}`}
+                        value={tglBaru}
+                        onChange={(e) => setTglBaru(e.target.value)}
+                        required
+                      />
+                      {errors?.tanggal_lahir && (
+                        <p className="text-red-500 text-xs mt-1.5">{errors.tanggal_lahir}</p>
+                      )}
+                    </div>
+
+                    <div className="group">
+                      <label className="font-semibold text-gray-700 mb-2 block text-sm">ID Keluarga</label>
+                      <input
+                        type="number"
+                        className={`w-full p-3 border-2 rounded-xl shadow-sm transition-all duration-300
+                          focus:ring-4 focus:ring-blue-200 focus:border-blue-400 outline-none
+                          ${errors?.keluarga_id ? 'border-red-400 bg-red-50' : 'border-gray-200 group-hover:border-blue-300'}`}
+                        value={keluargaBaru}
+                        onChange={(e) => setKeluargaBaru(e.target.value)}
+                        placeholder="Masukkan ID..."
+                        required
+                      />
+                      {errors?.keluarga_id && (
+                        <p className="text-red-500 text-xs mt-1.5">{errors.keluarga_id}</p>
+                      )}
+                    </div>
+
+                    <div className="col-span-2">
+                      <button
+                        type="submit"
+                        disabled={isSubmitting}
+                        className={`w-full mt-4 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800
+                          text-white px-6 py-4 rounded-xl font-bold shadow-xl transition-all duration-300 transform hover:scale-105
+                          ${isSubmitting ? 'opacity-50 cursor-not-allowed scale-100' : ''}`}
+                      >
+                        {isSubmitting ? (
+                          <span className="flex items-center justify-center gap-2">
+                            <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                            Menyimpan...
+                          </span>
+                        ) : (
+                          '💾 Simpan Data'
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {/* TABEL */}
+              {mode === "tampil" && (
+                <div className="animate-[fadeIn_0.3s_ease-out]">
+                  <div className="overflow-x-auto rounded-2xl shadow-xl border border-gray-100">
+                    <table className="w-full">
+                      <thead className="bg-gradient-to-r from-blue-600 to-purple-600 text-white">
+                        <tr className="font-semibold">
+                          {["No", "Nama", "Jenis Kelamin", "Tgl Lahir", "ID Keluarga", "Aksi"].map((h) => (
+                            <th key={h} className="p-4 text-left text-sm uppercase tracking-wider">{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+
+                      <tbody className="bg-white divide-y divide-gray-100">
+                        {balitas.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="p-16 text-center">
+                              <div className="flex flex-col items-center gap-4">
+                                <div className="w-20 h-20 bg-gradient-to-br from-gray-100 to-gray-200 rounded-full flex items-center justify-center">
+                                  <FileText className="text-gray-400" size={40} />
+                                </div>
+                                <p className="text-gray-500 font-medium">Tidak ada data balita</p>
+                                <p className="text-gray-400 text-sm">Klik tombol "Tambah" untuk menambah data baru</p>
+                              </div>
+                            </td>
+                          </tr>
+                        ) : (
+                          balitas.map((b, i) => (
+                            <tr
+                              key={b.id}
+                              className="hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50 transition-all duration-300 group"
+                            >
+                              <td className="p-4">
+                                <span className="inline-flex items-center justify-center w-8 h-8 bg-gradient-to-br from-blue-100 to-purple-100 rounded-full font-semibold text-blue-700 text-sm">
+                                  {i + 1}
+                                </span>
+                              </td>
+
+                              <td className="p-4">
+                                {editId === b.id ? (
+                                  <input
+                                    className="border-2 border-blue-300 p-2 rounded-lg w-full focus:ring-2 focus:ring-blue-200 outline-none"
+                                    value={editData.nama || ""}
+                                    onChange={(e) => setEditData({ ...editData, nama: e.target.value })}
+                                  />
+                                ) : (
+                                  <span className="font-medium text-gray-800">{b.nama}</span>
+                                )}
+                              </td>
+
+                              <td className="p-4">
+                                {editId === b.id ? (
+                                  <select
+                                    className="border-2 border-blue-300 p-2 rounded-lg focus:ring-2 focus:ring-blue-200 outline-none"
+                                    value={editData.jenis_kelamin || ""}
+                                    onChange={(e) =>
+                                      setEditData({ ...editData, jenis_kelamin: e.target.value as any })
+                                    }
+                                  >
+                                    <option value="L">👦 L</option>
+                                    <option value="P">👧 P</option>
+                                  </select>
+                                ) : (
+                                  <span className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold ${
+                                    b.jenis_kelamin === 'L'
+                                      ? 'bg-blue-100 text-blue-700'
+                                      : 'bg-pink-100 text-pink-700'
+                                  }`}>
+                                    {b.jenis_kelamin === 'L' ? '👦 Laki-laki' : '👧 Perempuan'}
+                                  </span>
+                                )}
+                              </td>
+
+                              <td className="p-4">
+                                {editId === b.id ? (
+                                  <input
+                                    type="date"
+                                    className="border-2 border-blue-300 p-2 rounded-lg focus:ring-2 focus:ring-blue-200 outline-none"
+                                    value={editData.tanggal_lahir || ""}
+                                    onChange={(e) =>
+                                      setEditData({ ...editData, tanggal_lahir: e.target.value })
+                                    }
+                                  />
+                                ) : (
+                                  <span className="text-gray-600">{b.tanggal_lahir}</span>
+                                )}
+                              </td>
+
+                              <td className="p-4">
+                                {editId === b.id ? (
+                                  <input
+                                    type="number"
+                                    className="border-2 border-blue-300 p-2 rounded-lg w-24 focus:ring-2 focus:ring-blue-200 outline-none"
+                                    value={editData.keluarga_id || ""}
+                                    onChange={(e) =>
+                                      setEditData({ ...editData, keluarga_id: parseInt(e.target.value) })
+                                    }
+                                  />
+                                ) : (
+                                  <span className="inline-flex items-center justify-center w-10 h-10 bg-gradient-to-br from-purple-100 to-pink-100 rounded-lg font-bold text-purple-700">
+                                    {b.keluarga_id}
+                                  </span>
+                                )}
+                              </td>
+
+                              <td className="p-4">
+                                <div className="flex gap-2">
+                                  {editId === b.id ? (
+                                    <>
+                                      <button
+                                        onClick={() => handleSave(b.id)}
+                                        disabled={isSubmitting}
+                                        className={`bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700
+                                          text-white p-2.5 rounded-lg shadow-lg transition-all transform hover:scale-110
+                                          ${isSubmitting ? 'opacity-50 cursor-not-allowed scale-100' : ''}`}
+                                        title="Simpan"
+                                      >
+                                        <Save size={18} />
+                                      </button>
+
+                                      <button
+                                        onClick={() => setEditId(null)}
+                                        disabled={isSubmitting}
+                                        className="bg-gradient-to-r from-gray-500 to-gray-600 hover:from-gray-600 hover:to-gray-700
+                                          text-white p-2.5 rounded-lg shadow-lg transition-all transform hover:scale-110"
+                                        title="Batal"
+                                      >
+                                        <XCircle size={18} />
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <button
+                                        onClick={() => handleEdit(b)}
+                                        className="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700
+                                          text-white p-2.5 rounded-lg shadow-lg transition-all transform hover:scale-110"
+                                        title="Edit"
+                                      >
+                                        <Edit2 size={18} />
+                                      </button>
+
+                                      <button
+                                        onClick={() => handleDelete(b.id)}
+                                        className="bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-600 hover:to-rose-700
+                                          text-white p-2.5 rounded-lg shadow-lg transition-all transform hover:scale-110"
+                                        title="Hapus"
+                                      >
+                                        <Trash2 size={18} />
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </main>
+
+      <style>{`
+        @keyframes fadeIn {
+          from {
+            opacity: 0;
+            transform: translateY(10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @keyframes slideInRight {
+          from {
+            opacity: 0;
+            transform: translateX(100px);
+          }
+          to {
+            opacity: 1;
+            transform: translateX(0);
+          }
+        }
+
+        .scale-102 {
+          transform: scale(1.02);
+        }
+      `}</style>
+    </div>
+  );
+}
