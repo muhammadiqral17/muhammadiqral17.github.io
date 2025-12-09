@@ -40,11 +40,19 @@ interface CustomPageProps extends InertiaPageProps {
 export default function BalitaIndex() {
   const { balitas = [], flash, errors } = usePage<CustomPageProps>().props;
 
+  // State untuk menyimpan data sementara yang diinput user
+  const [dataSementara, setDataSementara] = useState<Balita[]>([]);
+  const [nextId, setNextId] = useState(1000); // ID mulai dari 1000 untuk data sementara
+
+  // Gabungkan data dari backend dengan data sementara
+  const displayData = [...balitas, ...dataSementara];
+
   const [mode, setMode] = useState<"tampil" | "tambah">("tampil");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [menuAktif, setMenuAktif] = useState<
-    "balita" | "ibu" | "ayah" | "keluarga" | "pengukuran" |
+    "dashboard" | "balita" | "ibu" | "ayah" | "keluarga" | "pengukuran" |
     "petugas" | "desa" | "rekap" | "riwayat" | "gizi" | "stunting"
-  >("balita");
+  >("dashboard");
 
   const [namaBaru, setNamaBaru] = useState("");
   const [kelaminBaru, setKelaminBaru] = useState<"L" | "P">("L");
@@ -55,7 +63,10 @@ export default function BalitaIndex() {
   const [editData, setEditData] = useState<Partial<Balita>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+
   const menuItems = [
+    { key: "dashboard", label: "Dashboard", icon: BarChart3, color: "from-cyan-500 to-blue-500" },
     { key: "balita", label: "Data Anak", icon: Heart, color: "from-pink-500 to-rose-500" },
     { key: "ibu", label: "Data Ibu", icon: Users, color: "from-purple-500 to-pink-500" },
     { key: "ayah", label: "Data Ayah", icon: Users, color: "from-blue-500 to-cyan-500" },
@@ -63,7 +74,7 @@ export default function BalitaIndex() {
     { key: "pengukuran", label: "Pengukuran", icon: Activity, color: "from-orange-500 to-yellow-500" },
     { key: "petugas", label: "Petugas", icon: UserCog, color: "from-indigo-500 to-purple-500" },
     { key: "desa", label: "Desa", icon: MapPin, color: "from-teal-500 to-green-500" },
-    { key: "rekap", label: "Rekap Data", icon: BarChart3, color: "from-violet-500 to-purple-500" },
+    { key: "rekap", label: "Rekap Data", icon: FileText, color: "from-violet-500 to-purple-500" },
     { key: "riwayat", label: "Riwayat", icon: Clock, color: "from-amber-500 to-orange-500" },
     { key: "gizi", label: "Status Gizi", icon: TrendingUp, color: "from-emerald-500 to-teal-500" },
     { key: "stunting", label: "Pendataan Stunting", icon: BookOpen, color: "from-red-500 to-pink-500" },
@@ -71,32 +82,51 @@ export default function BalitaIndex() {
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
+    setValidationErrors({});
 
-    router.post(
-      "/balitas",
-      {
-        nama: namaBaru,
-        jenis_kelamin: kelaminBaru,
-        tanggal_lahir: tglBaru,
-        keluarga_id: parseInt(keluargaBaru),
-      },
-      {
-        onSuccess: () => {
-          setNamaBaru("");
-          setKelaminBaru("L");
-          setTglBaru("");
-          setKeluargaBaru("");
-          setMode("tampil");
-        },
-        onError: (errors) => {
-          console.error("Validation errors:", errors);
-        },
-        onFinish: () => {
-          setIsSubmitting(false);
-        },
+    // Validasi sederhana
+    const errors: Record<string, string> = {};
+    if (!namaBaru.trim()) errors.nama = "Nama harus diisi";
+    if (!tglBaru) errors.tanggal_lahir = "Tanggal lahir harus diisi";
+    if (!keluargaBaru) errors.keluarga_id = "ID Keluarga harus diisi";
+
+    // Validasi ID Keluarga sudah digunakan atau belum
+    if (keluargaBaru) {
+      const idKeluargaBaru = parseInt(keluargaBaru);
+      const idSudahDigunakan = displayData.some(item => item.keluarga_id === idKeluargaBaru);
+
+      if (idSudahDigunakan) {
+        errors.keluarga_id = "❌ ID Keluarga sudah digunakan! Gunakan ID yang lain.";
       }
-    );
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setValidationErrors(errors);
+      return;
+    }
+
+    // Buat data baru
+    const dataBaru: Balita = {
+      id: nextId,
+      nama: namaBaru,
+      jenis_kelamin: kelaminBaru,
+      tanggal_lahir: tglBaru,
+      keluarga_id: parseInt(keluargaBaru),
+    };
+
+    // Tambahkan ke state dataSementara
+    setDataSementara([...dataSementara, dataBaru]);
+    setNextId(nextId + 1);
+
+    // Reset form
+    setNamaBaru("");
+    setKelaminBaru("L");
+    setTglBaru("");
+    setKeluargaBaru("");
+    setMode("tampil");
+
+    // Tampilkan notifikasi sukses
+    alert("✅ Data berhasil ditambahkan!");
   };
 
   const handleEdit = (b: Balita) => {
@@ -105,47 +135,89 @@ export default function BalitaIndex() {
   };
 
   const handleSave = (id: number) => {
-    setIsSubmitting(true);
+    // Cek apakah data ada di dataSementara atau di balitas
+    const indexSementara = dataSementara.findIndex(item => item.id === id);
 
-    router.put(
-      `/balitas/${id}`,
-      {
-        nama: editData.nama,
-        jenis_kelamin: editData.jenis_kelamin,
-        tanggal_lahir: editData.tanggal_lahir,
-        keluarga_id: editData.keluarga_id,
-      },
-      {
-        onSuccess: () => {
-  setEditId(null);
-  setEditData({});
+    if (indexSementara !== -1) {
+      // Validasi ID Keluarga saat edit (hanya jika ID Keluarga diubah)
+      if (editData.keluarga_id) {
+        const dataTerkini = dataSementara[indexSementara];
+        // Cek apakah ID Keluarga baru sudah digunakan oleh data lain
+        const idSudahDigunakan = displayData.some(
+          item => item.keluarga_id === editData.keluarga_id && item.id !== id
+        );
 
-  // ✅ TAMBAHKAN INI
-  router.reload({ only: ['balitas', 'flash'] });
-},
-        onError: (errors) => {
-          console.error("Update errors:", errors);
-        },
-        onFinish: () => {
-          setIsSubmitting(false);
-        },
+        if (idSudahDigunakan) {
+          alert("❌ ID Keluarga sudah digunakan! Gunakan ID yang lain.");
+          return;
+        }
       }
-    );
+
+      // Update data di dataSementara
+      const updatedData = [...dataSementara];
+      updatedData[indexSementara] = {
+        ...updatedData[indexSementara],
+        nama: editData.nama || updatedData[indexSementara].nama,
+        jenis_kelamin: editData.jenis_kelamin || updatedData[indexSementara].jenis_kelamin,
+        tanggal_lahir: editData.tanggal_lahir || updatedData[indexSementara].tanggal_lahir,
+        keluarga_id: editData.keluarga_id || updatedData[indexSementara].keluarga_id,
+      };
+      setDataSementara(updatedData);
+      setEditId(null);
+      setEditData({});
+      alert("✅ Data berhasil diupdate!");
+    } else {
+      // Jika data dari backend, gunakan router.put
+      setIsSubmitting(true);
+      router.put(
+        `/balitas/${id}`,
+        {
+          nama: editData.nama,
+          jenis_kelamin: editData.jenis_kelamin,
+          tanggal_lahir: editData.tanggal_lahir,
+          keluarga_id: editData.keluarga_id,
+        },
+        {
+          onSuccess: () => {
+            setEditId(null);
+            setEditData({});
+            router.reload({ only: ['balitas', 'flash'] });
+          },
+          onError: (errors) => {
+            console.error("Update errors:", errors);
+          },
+          onFinish: () => {
+            setIsSubmitting(false);
+          },
+        }
+      );
+    }
   };
 
   const handleDelete = (id: number) => {
-  if (confirm("Hapus data ini?")) {
-    router.delete(`/balitas/${id}`, {
-      onSuccess: () => {
+    if (confirm("Hapus data ini?")) {
+      // Cek apakah data ada di dataSementara
+      const indexSementara = dataSementara.findIndex(item => item.id === id);
 
-        router.reload({ only: ['balitas', 'flash'] });
-      },
-      onError: (errors) => {
-        console.error("Delete error:", errors);
-      },
-    });
-  }
-};
+      if (indexSementara !== -1) {
+        // Hapus dari dataSementara
+        const updatedData = dataSementara.filter(item => item.id !== id);
+        setDataSementara(updatedData);
+        alert("✅ Data berhasil dihapus!");
+      } else {
+        // Jika data dari backend, gunakan router.delete
+        router.delete(`/balitas/${id}`, {
+          onSuccess: () => {
+            router.reload({ only: ['balitas', 'flash'] });
+          },
+          onError: (errors) => {
+            console.error("Delete error:", errors);
+          },
+        });
+      }
+    }
+  };
+
   return (
     <div className="flex min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
 
@@ -164,49 +236,165 @@ export default function BalitaIndex() {
         </div>
       )}
 
+      {/* Toggle Button - Fixed Position */}
+      <button
+        onClick={() => setSidebarOpen(!sidebarOpen)}
+        className={`fixed top-1/2 transform -translate-y-1/2 z-50 bg-gradient-to-r from-blue-600 to-purple-600 text-white w-12 h-12 rounded-full shadow-2xl hover:scale-110 transition-all duration-300 flex items-center justify-center ${
+          sidebarOpen ? 'left-[264px]' : 'left-4'
+        }`}
+        title={sidebarOpen ? "Tutup Sidebar" : "Buka Sidebar"}
+      >
+        {sidebarOpen ? (
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M17 18L11 12L17 6" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+            <path d="M11 18L5 12L11 6" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+        ) : (
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M7 6L13 12L7 18" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+            <path d="M13 6L19 12L13 18" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+        )}
+      </button>
+
       {/* SIDEBAR */}
-      <aside className="w-72 bg-white/70 backdrop-blur-xl shadow-2xl border-r border-white/20 p-6 relative overflow-hidden">
-        {/* Decorative elements */}
-        <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-blue-400/20 to-purple-400/20 rounded-full blur-3xl"></div>
-        <div className="absolute bottom-0 left-0 w-40 h-40 bg-gradient-to-tr from-pink-400/20 to-orange-400/20 rounded-full blur-3xl"></div>
+      <aside className={`${sidebarOpen ? 'w-72' : 'w-0'} bg-white/70 backdrop-blur-xl shadow-2xl border-r border-white/20 ${sidebarOpen ? 'p-6' : 'p-0'} relative overflow-hidden transition-all duration-300`}>
+        {sidebarOpen && (
+          <>
+            {/* Decorative elements */}
+            <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-blue-400/20 to-purple-400/20 rounded-full blur-3xl"></div>
+            <div className="absolute bottom-0 left-0 w-40 h-40 bg-gradient-to-tr from-pink-400/20 to-orange-400/20 rounded-full blur-3xl"></div>
 
-        <div className="relative z-10">
-          {/* Logo Section */}
-          <div className="mb-8 p-4 bg-gradient-to-br from-blue-600 to-purple-600 rounded-2xl shadow-lg transform hover:scale-105 transition-transform duration-300">
-            <h1 className="text-white leading-tight">
-              <span className="text-2xl font-bold block mb-1">ACAS</span>
-              <span className="text-xs font-medium opacity-90 block">All Care About Stunting</span>
-            </h1>
-          </div>
+            <div className="relative z-10">
+              {/* Logo Section */}
+              <div className="mb-8 p-4 bg-gradient-to-br from-blue-600 to-purple-600 rounded-2xl shadow-lg transform hover:scale-105 transition-all duration-300">
+                <h1 className="text-white leading-tight">
+                  <span className="text-2xl font-bold block mb-1">ACAS</span>
+                  <span className="text-xs font-medium opacity-90 block">All Care About Stunting</span>
+                </h1>
+              </div>
 
-          {/* Navigation */}
-          <nav className="space-y-1.5">
-            {menuItems.map(({ key, label, icon: Icon, color }) => (
-              <button
-                key={key}
-                onClick={() => setMenuAktif(key as any)}
-                className={`
-                  group w-full px-4 py-3.5 rounded-xl text-left font-medium transition-all duration-300 relative overflow-hidden
-                  ${menuAktif === key
-                    ? `bg-gradient-to-r ${color} text-white shadow-lg scale-105`
-                    : "hover:bg-gray-100/80 text-gray-700 hover:scale-102"}
-                `}
-              >
-                <div className="flex items-center gap-3 relative z-10">
-                  <Icon size={20} className={menuAktif === key ? "animate-pulse" : ""} />
-                  <span className="text-sm">{label}</span>
-                </div>
-                {menuAktif === key && (
-                  <div className="absolute inset-0 bg-white/20 animate-pulse"></div>
-                )}
-              </button>
-            ))}
-          </nav>
-        </div>
+              {/* Navigation */}
+              <nav className="space-y-1.5">
+                {menuItems.map(({ key, label, icon: Icon, color }) => (
+                  <button
+                    key={key}
+                    onClick={() => setMenuAktif(key as any)}
+                    className={`
+                      group w-full px-4 py-3.5 rounded-xl text-left font-medium transition-all duration-300 relative overflow-hidden
+                      ${menuAktif === key
+                        ? `bg-gradient-to-r ${color} text-white shadow-lg scale-105`
+                        : "hover:bg-gray-100/80 text-gray-700 hover:scale-102"}
+                    `}
+                  >
+                    <div className="flex items-center gap-3 relative z-10">
+                      <Icon size={20} className={menuAktif === key ? "animate-pulse" : ""} />
+                      <span className="text-sm">{label}</span>
+                    </div>
+                    {menuAktif === key && (
+                      <div className="absolute inset-0 bg-white/20 animate-pulse"></div>
+                    )}
+                  </button>
+                ))}
+              </nav>
+            </div>
+          </>
+        )}
       </aside>
 
       {/* MAIN */}
       <main className="flex-1 p-8">
+        {/* DASHBOARD */}
+        {menuAktif === "dashboard" && (
+          <div className="bg-white/80 backdrop-blur-xl rounded-3xl p-8 shadow-2xl border border-white/20 relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-cyan-400/10 to-blue-400/10 rounded-full blur-3xl"></div>
+            <div className="absolute bottom-0 left-0 w-80 h-80 bg-gradient-to-tr from-blue-400/10 to-purple-400/10 rounded-full blur-3xl"></div>
+
+            <div className="relative z-10">
+              <div className="mb-8 pb-6 border-b-2">
+                <h2 className="text-4xl font-extrabold bg-gradient-to-r from-cyan-600 to-blue-600 bg-clip-text text-transparent">
+                  Dashboard
+                </h2>
+                <p className="text-gray-500 text-sm mt-1">
+                  Ringkasan data sistem ACAS
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                {/* Card Total Anak */}
+                <div className="bg-gradient-to-br from-pink-500 to-rose-500 rounded-2xl p-6 text-white shadow-xl transform hover:scale-105 transition-all duration-300">
+                  <div className="flex items-center justify-between mb-4">
+                    <Heart size={32} className="opacity-80" />
+                    <span className="text-3xl font-bold">{displayData.length}</span>
+                  </div>
+                  <h3 className="text-lg font-semibold">Total Anak</h3>
+                  <p className="text-sm opacity-90 mt-1">Data terdaftar</p>
+                </div>
+
+                {/* Card Laki-laki */}
+                <div className="bg-gradient-to-br from-blue-500 to-cyan-500 rounded-2xl p-6 text-white shadow-xl transform hover:scale-105 transition-all duration-300">
+                  <div className="flex items-center justify-between mb-4">
+                    <Users size={32} className="opacity-80" />
+                    <span className="text-3xl font-bold">
+                      {displayData.filter(b => b.jenis_kelamin === 'L').length}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-semibold">Laki-laki</h3>
+                  <p className="text-sm opacity-90 mt-1">👦 Anak laki-laki</p>
+                </div>
+
+                {/* Card Perempuan */}
+                <div className="bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl p-6 text-white shadow-xl transform hover:scale-105 transition-all duration-300">
+                  <div className="flex items-center justify-between mb-4">
+                    <Users size={32} className="opacity-80" />
+                    <span className="text-3xl font-bold">
+                      {displayData.filter(b => b.jenis_kelamin === 'P').length}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-semibold">Perempuan</h3>
+                  <p className="text-sm opacity-90 mt-1">👧 Anak perempuan</p>
+                </div>
+
+                {/* Card Keluarga */}
+                <div className="bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl p-6 text-white shadow-xl transform hover:scale-105 transition-all duration-300">
+                  <div className="flex items-center justify-between mb-4">
+                    <Users size={32} className="opacity-80" />
+                    <span className="text-3xl font-bold">
+                      {new Set(displayData.map(b => b.keluarga_id)).size}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-semibold">Keluarga</h3>
+                  <p className="text-sm opacity-90 mt-1">Total keluarga</p>
+                </div>
+              </div>
+
+              {/* Info Section */}
+              <div className="mt-8 bg-gradient-to-r from-blue-50 to-purple-50 rounded-2xl p-6 border border-blue-100">
+                <h3 className="text-xl font-bold text-gray-800 mb-4">📊 Informasi Sistem</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-gray-700">
+                  <div className="flex items-center gap-3">
+                    <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                    <span className="text-sm">Sistem monitoring stunting terintegrasi</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                    <span className="text-sm">Data real-time dan akurat</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
+                    <span className="text-sm">Mudah digunakan dan dikelola</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-2 h-2 bg-orange-500 rounded-full"></div>
+                    <span className="text-sm">Laporan lengkap dan detail</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* DATA ANAK */}
         {menuAktif === "balita" && (
           <div className="bg-white/80 backdrop-blur-xl rounded-3xl p-8 shadow-2xl border border-white/20 relative overflow-hidden">
 
@@ -222,8 +410,8 @@ export default function BalitaIndex() {
                     Data Anak
                   </h2>
                   <p className="text-gray-500 text-sm mt-1">
-                    Kelola data anak dengan mudah • Total: {balitas.length} data
-                 </p>
+                    Kelola data anak dengan mudah • Total: {displayData.length} data
+                  </p>
                 </div>
 
                 <div className="flex gap-3">
@@ -264,10 +452,10 @@ export default function BalitaIndex() {
                   <form onSubmit={handleAdd} className="grid grid-cols-2 gap-6">
 
                     {/* Validation Errors Display */}
-                    {errors && Object.keys(errors).length > 0 && (
+                    {validationErrors && Object.keys(validationErrors).length > 0 && (
                       <div className="col-span-2 bg-red-50 border-l-4 border-red-500 text-red-700 px-5 py-4 rounded-lg shadow-sm">
                         <ul className="list-disc list-inside space-y-1">
-                          {Object.entries(errors).map(([key, message]) => (
+                          {Object.entries(validationErrors).map(([key, message]) => (
                             <li key={key} className="text-sm">{message}</li>
                           ))}
                         </ul>
@@ -279,16 +467,15 @@ export default function BalitaIndex() {
                       <input
                         className={`w-full p-3 border-2 rounded-xl shadow-sm transition-all duration-300
                           focus:ring-4 focus:ring-blue-200 focus:border-blue-400 outline-none
-                          ${errors?.nama ? 'border-red-400 bg-red-50' : 'border-gray-200 group-hover:border-blue-300'}`}
+                          ${validationErrors?.nama ? 'border-red-400 bg-red-50' : 'border-gray-200 group-hover:border-blue-300'}`}
                         value={namaBaru}
                         onChange={(e) => setNamaBaru(e.target.value)}
                         placeholder="Masukkan nama..."
-                        required
                       />
-                      {errors?.nama && (
+                      {validationErrors?.nama && (
                         <p className="text-red-500 text-xs mt-1.5 flex items-center gap-1">
                           <span className="w-1 h-1 bg-red-500 rounded-full"></span>
-                          {errors.nama}
+                          {validationErrors.nama}
                         </p>
                       )}
                     </div>
@@ -296,18 +483,14 @@ export default function BalitaIndex() {
                     <div className="group">
                       <label className="font-semibold text-gray-700 mb-2 block text-sm">Jenis Kelamin</label>
                       <select
-                        className={`w-full p-3 border-2 rounded-xl shadow-sm transition-all duration-300
-                          focus:ring-4 focus:ring-blue-200 focus:border-blue-400 outline-none
-                          ${errors?.jenis_kelamin ? 'border-red-400 bg-red-50' : 'border-gray-200 group-hover:border-blue-300'}`}
+                        className="w-full p-3 border-2 rounded-xl shadow-sm transition-all duration-300
+                          focus:ring-4 focus:ring-blue-200 focus:border-blue-400 outline-none border-gray-200 group-hover:border-blue-300"
                         value={kelaminBaru}
                         onChange={(e) => setKelaminBaru(e.target.value as "L" | "P")}
                       >
                         <option value="L">👦 Laki-laki</option>
                         <option value="P">👧 Perempuan</option>
                       </select>
-                      {errors?.jenis_kelamin && (
-                        <p className="text-red-500 text-xs mt-1.5">{errors.jenis_kelamin}</p>
-                      )}
                     </div>
 
                     <div className="group">
@@ -316,13 +499,12 @@ export default function BalitaIndex() {
                         type="date"
                         className={`w-full p-3 border-2 rounded-xl shadow-sm transition-all duration-300
                           focus:ring-4 focus:ring-blue-200 focus:border-blue-400 outline-none
-                          ${errors?.tanggal_lahir ? 'border-red-400 bg-red-50' : 'border-gray-200 group-hover:border-blue-300'}`}
+                          ${validationErrors?.tanggal_lahir ? 'border-red-400 bg-red-50' : 'border-gray-200 group-hover:border-blue-300'}`}
                         value={tglBaru}
                         onChange={(e) => setTglBaru(e.target.value)}
-                        required
                       />
-                      {errors?.tanggal_lahir && (
-                        <p className="text-red-500 text-xs mt-1.5">{errors.tanggal_lahir}</p>
+                      {validationErrors?.tanggal_lahir && (
+                        <p className="text-red-500 text-xs mt-1.5">{validationErrors.tanggal_lahir}</p>
                       )}
                     </div>
 
@@ -332,33 +514,23 @@ export default function BalitaIndex() {
                         type="number"
                         className={`w-full p-3 border-2 rounded-xl shadow-sm transition-all duration-300
                           focus:ring-4 focus:ring-blue-200 focus:border-blue-400 outline-none
-                          ${errors?.keluarga_id ? 'border-red-400 bg-red-50' : 'border-gray-200 group-hover:border-blue-300'}`}
+                          ${validationErrors?.keluarga_id ? 'border-red-400 bg-red-50' : 'border-gray-200 group-hover:border-blue-300'}`}
                         value={keluargaBaru}
                         onChange={(e) => setKeluargaBaru(e.target.value)}
                         placeholder="Masukkan ID..."
-                        required
                       />
-                      {errors?.keluarga_id && (
-                        <p className="text-red-500 text-xs mt-1.5">{errors.keluarga_id}</p>
+                      {validationErrors?.keluarga_id && (
+                        <p className="text-red-500 text-xs mt-1.5">{validationErrors.keluarga_id}</p>
                       )}
                     </div>
 
                     <div className="col-span-2">
                       <button
                         type="submit"
-                        disabled={isSubmitting}
-                        className={`w-full mt-4 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800
-                          text-white px-6 py-4 rounded-xl font-bold shadow-xl transition-all duration-300 transform hover:scale-105
-                          ${isSubmitting ? 'opacity-50 cursor-not-allowed scale-100' : ''}`}
+                        className="w-full mt-4 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800
+                          text-white px-6 py-4 rounded-xl font-bold shadow-xl transition-all duration-300 transform hover:scale-105"
                       >
-                        {isSubmitting ? (
-                          <span className="flex items-center justify-center gap-2">
-                            <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                            Menyimpan...
-                          </span>
-                        ) : (
-                          '💾 Simpan Data'
-                        )}
+                        💾 Simpan Data
                       </button>
                     </div>
                   </form>
@@ -379,7 +551,7 @@ export default function BalitaIndex() {
                       </thead>
 
                       <tbody className="bg-white divide-y divide-gray-100">
-                        {balitas.length === 0 ? (
+                        {displayData.length === 0 ? (
                           <tr>
                             <td colSpan={6} className="p-16 text-center">
                               <div className="flex flex-col items-center gap-4">
@@ -392,7 +564,7 @@ export default function BalitaIndex() {
                             </td>
                           </tr>
                         ) : (
-                          balitas.map((b, i) => (
+                          displayData.map((b, i) => (
                             <tr
                               key={b.id}
                               className="hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50 transition-all duration-300 group"

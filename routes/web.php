@@ -6,3 +6,5 @@ use inertia\Inertia;
 use Illuminate\Support\Facades\Route as RouteFacade;
 
 Route::resource('balitas', BalitaController::class);
+
+
