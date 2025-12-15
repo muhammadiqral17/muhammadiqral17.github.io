@@ -1,0 +1,21 @@
+stages:
+  - staging
+
+staging:
+  stage: staging
+  tags:
+    - vps-shared
+  variables:
+    DOCKER_HOST: unix:///var/run/docker.sock
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_DRIVER: overlay2
+  script:
+    - set +e
+    - docker compose down
+    - docker image rm karyamhs/wp2_pendataan_stunting
+    - set -e
+    - docker build -t karyamhs/wp2_pendataan_stunting .
+    - docker compose up -d
+  only:
+    - staging
+

@@ -1,0 +1,24 @@
+networks:
+  default:
+    name: vps-net
+    external: true
+
+services:
+  wp2_pendataan_stunting:
+    container_name: wp2_pendataan_stunting
+    image: karyamhs/wp2_pendataan_stunting
+    environment:
+      - APP_ENV=development
+      - APP_NAME=Pendataan Stunting
+      - APP_URL=https://pendataan_stunting.bsi-apps.my.id
+      - DB_HOST=mariadb
+      - DB_PORT=3306
+      - DB_DATABASE=db_wp2_pendataan_stunting
+      - DB_PASSWORD=db_wp2_2025
+      - DB_USERNAME=db_wp2_2025
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://wp2_pendataan_stunting:8080/up || exit 1"]
+      interval: 8s
+      timeout: 5s
+      retries: 3
