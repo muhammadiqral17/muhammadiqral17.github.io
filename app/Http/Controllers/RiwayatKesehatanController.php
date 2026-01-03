@@ -3,63 +3,57 @@
 namespace App\Http\Controllers;
 
 use App\Models\RiwayatKesehatan;
+use App\Models\Balita;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class RiwayatKesehatanController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
-        //
+        $balitas = Balita::all();
+        $riwayatKesehatans = RiwayatKesehatan::with('balita')->get();
+
+        return Inertia::render('Riwayat/RiwayatKesehatan-index', [
+            'riwayatKesehatans' => $riwayatKesehatans,
+            'balitas' => $balitas,
+        ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        //
+        $validated = $request->validate([
+            'balita_id' => 'required|exists:balitas,id',
+            'riwayat_penyakit' => 'nullable|string',
+            'imunisasi' => 'nullable|string',
+            'catatan' => 'nullable|string',
+        ]);
+
+        RiwayatKesehatan::create($validated);
+
+        return redirect()->back()->with('success', 'Data riwayat kesehatan berhasil ditambahkan!');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(RiwayatKesehatan $riwayatKesehatan)
+    public function update(Request $request, $id)
     {
-        //
+        $validated = $request->validate([
+            'balita_id' => 'required|exists:balitas,id',
+            'riwayat_penyakit' => 'nullable|string',
+            'imunisasi' => 'nullable|string',
+            'catatan' => 'nullable|string',
+        ]);
+
+        $riwayat = RiwayatKesehatan::findOrFail($id);
+        $riwayat->update($validated);
+
+        return redirect()->back()->with('success', 'Data berhasil diupdate!');
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(RiwayatKesehatan $riwayatKesehatan)
+    public function destroy($id)
     {
-        //
-    }
+        $riwayat = RiwayatKesehatan::findOrFail($id);
+        $riwayat->delete();
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, RiwayatKesehatan $riwayatKesehatan)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(RiwayatKesehatan $riwayatKesehatan)
-    {
-        //
+        return redirect()->back()->with('success', 'Data berhasil dihapus!');
     }
 }

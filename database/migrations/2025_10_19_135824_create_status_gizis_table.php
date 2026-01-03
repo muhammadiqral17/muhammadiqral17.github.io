@@ -13,9 +13,9 @@ return new class extends Migration
     {
         Schema::create('status_gizis', function (Blueprint $table) {
     $table->id();
-    $table->foreignId('balita_id')->constrained('balitas')->onDelete('cascade');
-    $table->string('kategori'); // gizi baik, kurang, buruk, dll
-    $table->string('hasil_pengukuran')->nullable();
+    $table->string('nama_status'); // Stunting, Normal, Gizi Buruk
+    $table->string('kategori'); // Tinggi, Sedang, Rendah
+    $table->text('keterangan')->nullable();
     $table->timestamps();
 });
     }

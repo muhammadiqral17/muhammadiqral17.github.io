@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\StatusGizi;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class StatusGiziController extends Controller
 {
@@ -12,7 +13,7 @@ class StatusGiziController extends Controller
      */
     public function index()
     {
-        //
+        return Inertia::render('StatusGizi/StatusGizi-index');
     }
 
     /**
@@ -20,7 +21,7 @@ class StatusGiziController extends Controller
      */
     public function create()
     {
-        //
+        // Tidak diperlukan karena menggunakan modal/inline form
     }
 
     /**
@@ -28,7 +29,20 @@ class StatusGiziController extends Controller
      */
     public function store(Request $request)
     {
-        //
+        $validated = $request->validate([
+            'nama_status' => 'required|string|max:255',
+            'kategori' => 'required|string|in:Tinggi,Sedang,Normal,Rendah',
+            'keterangan' => 'nullable|string',
+        ], [
+            'nama_status.required' => 'Nama status harus diisi',
+            'nama_status.max' => 'Nama status maksimal 255 karakter',
+            'kategori.required' => 'Kategori harus diisi',
+            'kategori.in' => 'Kategori tidak valid',
+        ]);
+
+        StatusGizi::create($validated);
+
+        return redirect()->back()->with('success', 'Data status gizi berhasil ditambahkan!');
     }
 
     /**
@@ -36,7 +50,7 @@ class StatusGiziController extends Controller
      */
     public function show(StatusGizi $statusGizi)
     {
-        //
+        // Tidak diperlukan untuk saat ini
     }
 
     /**
@@ -44,7 +58,7 @@ class StatusGiziController extends Controller
      */
     public function edit(StatusGizi $statusGizi)
     {
-        //
+        // Tidak diperlukan karena edit inline di tabel
     }
 
     /**
@@ -52,7 +66,20 @@ class StatusGiziController extends Controller
      */
     public function update(Request $request, StatusGizi $statusGizi)
     {
-        //
+        $validated = $request->validate([
+            'nama_status' => 'required|string|max:255',
+            'kategori' => 'required|string|in:Tinggi,Sedang,Normal,Rendah',
+            'keterangan' => 'nullable|string',
+        ], [
+            'nama_status.required' => 'Nama status harus diisi',
+            'nama_status.max' => 'Nama status maksimal 255 karakter',
+            'kategori.required' => 'Kategori harus diisi',
+            'kategori.in' => 'Kategori tidak valid',
+        ]);
+
+        $statusGizi->update($validated);
+
+        return redirect()->back()->with('success', 'Data status gizi berhasil diupdate!');
     }
 
     /**
@@ -60,6 +87,8 @@ class StatusGiziController extends Controller
      */
     public function destroy(StatusGizi $statusGizi)
     {
-        //
+        $statusGizi->delete();
+
+        return redirect()->back()->with('success', 'Data status gizi berhasil dihapus!');
     }
 }
