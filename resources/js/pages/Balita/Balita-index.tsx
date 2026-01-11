@@ -21,6 +21,8 @@ import {
   TrendingUp,
   BookOpen,
   Building2,
+  LogOut,
+  User,
 } from "lucide-react";
 
 interface Balita {
@@ -39,13 +41,33 @@ interface CustomPageProps extends InertiaPageProps {
   };
 }
 
+interface CurrentUser {
+  name: string;
+  email: string;
+  role: string;
+}
+
 export default function BalitaIndex() {
-  // ✅ FIX #2: Hapus 'errors' yang tidak digunakan
   const { balitas = [], flash } = usePage<CustomPageProps>().props;
+
+  // State untuk user yang sedang login
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
 
   // State untuk menyimpan data sementara yang diinput user
   const [dataSementara, setDataSementara] = useState<Balita[]>([]);
-  const [nextId, setNextId] = useState(1000); // ID mulai dari 1000 untuk data sementara
+  const [nextId, setNextId] = useState(1000);
+
+  // Load current user dari localStorage
+  useEffect(() => {
+    const userStr = localStorage.getItem('currentUser');
+    if (userStr) {
+      try {
+        setCurrentUser(JSON.parse(userStr));
+      } catch (e) {
+        console.error('Error loading current user:', e);
+      }
+    }
+  }, []);
 
   // Load data dari localStorage saat pertama kali mount
   useEffect(() => {
@@ -60,14 +82,11 @@ export default function BalitaIndex() {
       }
     }
 
-    // ✅ FIX #1: Gunakan Number.parseInt dengan radix 10
     if (savedNextId) {
       setNextId(Number.parseInt(savedNextId, 10));
     }
   }, []);
 
-  // ✅ IMPROVEMENT: Simpan data ke localStorage setiap kali dataSementara berubah
-  // Dan hapus jika kosong
   useEffect(() => {
     if (dataSementara.length > 0) {
       localStorage.setItem('balita_sementara', JSON.stringify(dataSementara));
@@ -99,32 +118,38 @@ export default function BalitaIndex() {
 
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
-  // ✅ IMPROVEMENT: Reset validation errors saat mode berubah
   useEffect(() => {
     setValidationErrors({});
   }, [mode]);
 
   const menuItems = [
-  { key: "dashboard", label: "Dashboard", icon: BarChart3, color: "from-cyan-500 to-blue-500", route: null },
-  { key: "balita", label: "Data Anak", icon: Heart, color: "from-pink-500 to-rose-500", route: "/balitas" },
-  { key: "ibu", label: "Data Ibu", icon: User2, color: "from-purple-500 to-pink-500", route: null },
-  { key: "ayah", label: "Data Ayah", icon: UserRound, color: "from-blue-500 to-cyan-500", route: null },
-  { key: "keluarga", label: "Data Keluarga", icon: Users, color: "from-green-500 to-emerald-500", route: null },
-  { key: "pengukuran", label: "Pengukuran", icon: Activity, color: "from-orange-500 to-yellow-500", route: null },
-  { key: "petugas", label: "Petugas", icon: UserCog, color: "from-indigo-500 to-purple-500", route: null },
-  { key: "desa", label: "Desa", icon: MapPin, color: "from-teal-500 to-green-500", route: null },
-  { key: "rekap", label: "Rekap Data", icon: FileText, color: "from-violet-500 to-purple-500", route: null },
-  { key: "riwayat", label: "Riwayat", icon: Clock, color: "from-amber-500 to-orange-500", route: "/riwayat_kesehatans" },
-  { key: "gizi", label: "Status Gizi", icon: TrendingUp, color: "from-emerald-500 to-teal-500", route: "/status_gizis" },
-  { key: "stunting", label: "Pendataan Stunting", icon: BookOpen, color: "from-red-500 to-pink-500", route: null },
-  { key: "posyandu", label: "Posyandu", icon: Building2, color: "from-emerald-500 to-cyan-500", route: null },
-];
+    { key: "dashboard", label: "Dashboard", icon: BarChart3, color: "from-cyan-500 to-blue-500", route: null },
+    { key: "balita", label: "Data Anak", icon: Heart, color: "from-pink-500 to-rose-500", route: "/balitas" },
+    { key: "ibu", label: "Data Ibu", icon: User2, color: "from-purple-500 to-pink-500", route: "/ibus" },
+    { key: "ayah", label: "Data Ayah", icon: UserRound, color: "from-blue-500 to-cyan-500", route: "/ayahs" },
+    { key: "keluarga", label: "Data Keluarga", icon: Users, color: "from-green-500 to-emerald-500", route: "/keluargas" },
+    { key: "pengukuran", label: "Pengukuran", icon: Activity, color: "from-orange-500 to-yellow-500", route: "/pengukurans" },
+    { key: "petugas", label: "Petugas", icon: UserCog, color: "from-indigo-500 to-purple-500", route: "/petugaskesehatans" },
+    { key: "desa", label: "Desa", icon: MapPin, color: "from-teal-500 to-green-500", route: "/desas" },
+    { key: "rekap", label: "Rekap Data", icon: FileText, color: "from-violet-500 to-purple-500", route: "/rekaps" },
+    { key: "riwayat", label: "Riwayat", icon: Clock, color: "from-amber-500 to-orange-500", route: "/riwayat_kesehatans" },
+    { key: "gizi", label: "Status Gizi", icon: TrendingUp, color: "from-emerald-500 to-teal-500", route: "/status_gizis" },
+    { key: "stunting", label: "Pendataan Stunting", icon: BookOpen, color: "from-red-500 to-pink-500", route: "/pendataan_stuntings" },
+    { key: "posyandu", label: "Posyandu", icon: Building2, color: "from-emerald-500 to-cyan-500", route: "/posyandus" },
+  ];
 
   const handleMenuClick = (key: string, route: string | null) => {
     if (route) {
       router.visit(route);
     } else {
       setMenuAktif(key as any);
+    }
+  };
+
+  const handleLogout = () => {
+    if (confirm("Apakah Anda yakin ingin logout?")) {
+      localStorage.removeItem('currentUser');
+      window.location.href = '/login';
     }
   };
 
@@ -142,13 +167,11 @@ export default function BalitaIndex() {
     e.preventDefault();
     setValidationErrors({});
 
-    // Validasi sederhana
     const errors: Record<string, string> = {};
     if (!namaBaru.trim()) errors.nama = "Nama harus diisi";
     if (!tglBaru) errors.tanggal_lahir = "Tanggal lahir harus diisi";
     if (!keluargaBaru) errors.keluarga_id = "ID Keluarga harus diisi";
 
-    // Validasi ID Keluarga sudah digunakan atau belum
     if (keluargaBaru) {
       const idKeluargaBaru = Number.parseInt(keluargaBaru, 10);
       const idSudahDigunakan = displayData.some(item => item.keluarga_id === idKeluargaBaru);
@@ -163,7 +186,6 @@ export default function BalitaIndex() {
       return;
     }
 
-    // Buat data baru
     const dataBaru: Balita = {
       id: nextId,
       nama: namaBaru,
@@ -172,18 +194,15 @@ export default function BalitaIndex() {
       keluarga_id: Number.parseInt(keluargaBaru, 10),
     };
 
-    // Tambahkan ke state dataSementara
     setDataSementara([...dataSementara, dataBaru]);
     setNextId(nextId + 1);
 
-    // Reset form
     setNamaBaru("");
     setKelaminBaru("L");
     setTglBaru("");
     setKeluargaBaru("");
     setMode("tampil");
 
-    // Tampilkan notifikasi sukses
     alert("✅ Data berhasil ditambahkan!");
   };
 
@@ -193,12 +212,9 @@ export default function BalitaIndex() {
   };
 
   const handleSave = (id: number) => {
-    // Cek apakah data ada di dataSementara atau di balitas
     const indexSementara = dataSementara.findIndex(item => item.id === id);
 
-    // ✅ FIX #3: Ubah kondisi negatif jadi positif
     if (indexSementara === -1) {
-      // Jika data dari backend, gunakan router.put
       setIsSubmitting(true);
       router.put(
         `/balitas/${id}`,
@@ -223,10 +239,7 @@ export default function BalitaIndex() {
         }
       );
     } else {
-      // Data ada di dataSementara
-      // Validasi ID Keluarga saat edit (hanya jika ID Keluarga diubah)
       if (editData.keluarga_id) {
-        // Cek apakah ID Keluarga baru sudah digunakan oleh data lain
         const idSudahDigunakan = displayData.some(
           item => item.keluarga_id === editData.keluarga_id && item.id !== id
         );
@@ -237,7 +250,6 @@ export default function BalitaIndex() {
         }
       }
 
-      // Update data di dataSementara
       const updatedData = [...dataSementara];
       updatedData[indexSementara] = {
         ...updatedData[indexSementara],
@@ -255,12 +267,9 @@ export default function BalitaIndex() {
 
   const handleDelete = (id: number) => {
     if (confirm("Hapus data ini?")) {
-      // Cek apakah data ada di dataSementara
       const indexSementara = dataSementara.findIndex(item => item.id === id);
 
-      // ✅ FIX #3: Ubah kondisi negatif jadi positif
       if (indexSementara === -1) {
-        // Jika data dari backend, gunakan router.delete
         router.delete(`/balitas/${id}`, {
           onSuccess: () => {
             router.reload({ only: ['balitas', 'flash'] });
@@ -270,7 +279,6 @@ export default function BalitaIndex() {
           },
         });
       } else {
-        // Hapus dari dataSementara
         const updatedData = dataSementara.filter(item => item.id !== id);
         setDataSementara(updatedData);
         alert("✅ Data berhasil dihapus!");
@@ -296,7 +304,7 @@ export default function BalitaIndex() {
         </div>
       )}
 
-      {/* Toggle Button - Fixed Position */}
+      {/* Toggle Button */}
       <button
         onClick={() => setSidebarOpen(!sidebarOpen)}
         className={`fixed top-1/2 transform -translate-y-1/2 z-50 bg-gradient-to-r from-blue-600 to-purple-600 text-white w-12 h-12 rounded-full shadow-2xl hover:scale-110 transition-all duration-300 flex items-center justify-center ${
@@ -321,7 +329,6 @@ export default function BalitaIndex() {
       <aside className={`${sidebarOpen ? 'w-72' : 'w-0'} bg-white/70 backdrop-blur-xl shadow-2xl border-r border-white/20 ${sidebarOpen ? 'p-6' : 'p-0'} relative overflow-hidden transition-all duration-300`}>
         {sidebarOpen && (
           <>
-            {/* Decorative elements */}
             <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-blue-400/20 to-purple-400/20 rounded-full blur-3xl"></div>
             <div className="absolute bottom-0 left-0 w-40 h-40 bg-gradient-to-tr from-pink-400/20 to-orange-400/20 rounded-full blur-3xl"></div>
 
@@ -364,6 +371,31 @@ export default function BalitaIndex() {
 
       {/* MAIN */}
       <main className="flex-1 p-8">
+        {/* USER INFO BOX */}
+        {currentUser && (
+          <div className="mb-6 bg-gradient-to-r from-teal-500 via-emerald-500 to-cyan-600 rounded-2xl shadow-2xl p-6 text-white animate-[fadeIn_0.5s_ease-out]">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center border-2 border-white/30 shadow-lg">
+                  <User size={32} className="text-white" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium opacity-90 mb-1">Selamat Datang, {currentUser.role.charAt(0).toUpperCase() + currentUser.role.slice(1)}</p>
+                  <h3 className="text-2xl font-bold mb-1">{currentUser.name}</h3>
+                  <p className="text-sm opacity-80">{currentUser.email}</p>
+                </div>
+              </div>
+              <button
+                onClick={handleLogout}
+                className="bg-white/20 hover:bg-white/30 backdrop-blur-sm px-6 py-3 rounded-xl font-semibold transition-all duration-300 flex items-center gap-2 shadow-lg hover:scale-105 border border-white/30"
+              >
+                <LogOut size={20} />
+                Logout
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* DASHBOARD */}
         {menuAktif === "dashboard" && (
           <div className="bg-white/80 backdrop-blur-xl rounded-3xl p-8 shadow-2xl border border-white/20 relative overflow-hidden">
@@ -381,7 +413,6 @@ export default function BalitaIndex() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {/* Card Total Anak */}
                 <div className="bg-gradient-to-br from-pink-500 to-rose-500 rounded-2xl p-6 text-white shadow-xl transform hover:scale-105 transition-all duration-300">
                   <div className="flex items-center justify-between mb-4">
                     <Heart size={32} className="opacity-80" />
@@ -391,7 +422,6 @@ export default function BalitaIndex() {
                   <p className="text-sm opacity-90 mt-1">Data terdaftar</p>
                 </div>
 
-                {/* Card Laki-laki */}
                 <div className="bg-gradient-to-br from-blue-500 to-cyan-500 rounded-2xl p-6 text-white shadow-xl transform hover:scale-105 transition-all duration-300">
                   <div className="flex items-center justify-between mb-4">
                     <Users size={32} className="opacity-80" />
@@ -403,7 +433,6 @@ export default function BalitaIndex() {
                   <p className="text-sm opacity-90 mt-1">👦 Anak laki-laki</p>
                 </div>
 
-                {/* Card Perempuan */}
                 <div className="bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl p-6 text-white shadow-xl transform hover:scale-105 transition-all duration-300">
                   <div className="flex items-center justify-between mb-4">
                     <Users size={32} className="opacity-80" />
@@ -415,7 +444,6 @@ export default function BalitaIndex() {
                   <p className="text-sm opacity-90 mt-1">👧 Anak perempuan</p>
                 </div>
 
-                {/* Card Keluarga */}
                 <div className="bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl p-6 text-white shadow-xl transform hover:scale-105 transition-all duration-300">
                   <div className="flex items-center justify-between mb-4">
                     <Users size={32} className="opacity-80" />
@@ -428,7 +456,6 @@ export default function BalitaIndex() {
                 </div>
               </div>
 
-              {/* Info Section */}
               <div className="mt-8 bg-gradient-to-r from-blue-50 to-purple-50 rounded-2xl p-6 border border-blue-100">
                 <h3 className="text-xl font-bold text-gray-800 mb-4">📊 Informasi Sistem</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-gray-700">
@@ -458,12 +485,10 @@ export default function BalitaIndex() {
         {menuAktif === "balita" && (
           <div className="bg-white/80 backdrop-blur-xl rounded-3xl p-8 shadow-2xl border border-white/20 relative overflow-hidden">
 
-            {/* Decorative Background */}
             <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-blue-400/10 to-purple-400/10 rounded-full blur-3xl"></div>
             <div className="absolute bottom-0 left-0 w-80 h-80 bg-gradient-to-tr from-pink-400/10 to-orange-400/10 rounded-full blur-3xl"></div>
 
             <div className="relative z-10">
-              {/* Header */}
               <div className="flex justify-between items-center mb-8 pb-6 border-b-2 border-gradient">
                 <div>
                   <h2 className="text-4xl font-extrabold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
@@ -527,7 +552,6 @@ export default function BalitaIndex() {
 
                   <form onSubmit={handleAdd} className="grid grid-cols-2 gap-6">
 
-                    {/* Validation Errors Display */}
                     {validationErrors && Object.keys(validationErrors).length > 0 && (
                       <div className="col-span-2 bg-red-50 border-l-4 border-red-500 text-red-700 px-5 py-4 rounded-lg shadow-sm">
                         <ul className="list-disc list-inside space-y-1">
@@ -610,7 +634,7 @@ export default function BalitaIndex() {
                         className="w-full mt-4 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800
                           text-white px-6 py-4 rounded-xl font-bold shadow-xl transition-all duration-300 transform hover:scale-105"
                       >
-                         Simpan Data
+                        ✓ Simpan Data
                       </button>
                     </div>
                   </form>
@@ -656,14 +680,14 @@ export default function BalitaIndex() {
                               </td>
 
                               <td className="p-4">
-                                    {editId === b.id ? (
-                                    <input
-                                        className="border-2 border-blue-300 p-2 rounded-lg w-full focus:ring-2 focus:ring-blue-200 outline-none"
-                                        value={editData.nama || ""}
-                                        onChange={(e) => setEditData({ ...editData, nama: e.target.value })}
-                                        />
-                                     ) : (
-                                 <span className="font-medium text-gray-800">{b.nama}</span>
+                                {editId === b.id ? (
+                                  <input
+                                    className="border-2 border-blue-300 p-2 rounded-lg w-full focus:ring-2 focus:ring-blue-200 outline-none"
+                                    value={editData.nama || ""}
+                                    onChange={(e) => setEditData({ ...editData, nama: e.target.value })}
+                                  />
+                                ) : (
+                                  <span className="font-medium text-gray-800">{b.nama}</span>
                                 )}
                               </td>
 

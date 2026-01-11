@@ -21,6 +21,8 @@ import {
   Building2,
   UserRound,
   User2,
+  LogOut,
+  User,
 } from "lucide-react";
 
 interface StatusGizi {
@@ -39,8 +41,17 @@ interface CustomPageProps extends InertiaPageProps {
   errors?: Record<string, string>;
 }
 
+interface CurrentUser {
+  name: string;
+  email: string;
+  role: string;
+}
+
 export default function StatusGiziIndex() {
   const { status_gizis = [], flash, } = usePage<CustomPageProps>().props;
+
+  // State untuk user yang sedang login
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
 
   // ✅ TAMBAHAN: Load data dari localStorage
   const loadDataFromStorage = (): StatusGizi[] => {
@@ -68,6 +79,18 @@ export default function StatusGiziIndex() {
   // State untuk menyimpan data sementara yang diinput user
   const [dataSementara, setDataSementara] = useState<StatusGizi[]>(loadDataFromStorage());
   const [nextId, setNextId] = useState(loadNextIdFromStorage());
+
+  // Load current user dari localStorage
+  useEffect(() => {
+    const userStr = localStorage.getItem('currentUser');
+    if (userStr) {
+      try {
+        setCurrentUser(JSON.parse(userStr));
+      } catch (e) {
+        console.error('Error loading current user:', e);
+      }
+    }
+  }, []);
 
   // ✅ TAMBAHAN: Save ke localStorage setiap kali dataSementara berubah
   useEffect(() => {
@@ -107,17 +130,17 @@ export default function StatusGiziIndex() {
   const menuItems = [
     { key: "dashboard", label: "Dashboard", icon: BarChart3, color: "from-cyan-500 to-blue-500", route: null },
     { key: "balita", label: "Data Anak", icon: Heart, color: "from-pink-500 to-rose-500", route: "/balitas" },
-    { key: "ibu", label: "Data Ibu", icon: User2, color: "from-purple-500 to-pink-500", route: null },
-    { key: "ayah", label: "Data Ayah", icon: UserRound, color: "from-blue-500 to-cyan-500", route: null },
+    { key: "ibu", label: "Data Ibu", icon: User2, color: "from-purple-500 to-pink-500", route: "/ibus" },
+    { key: "ayah", label: "Data Ayah", icon: UserRound, color: "from-blue-500 to-cyan-500", route: "/ayahs" },
     { key: "keluarga", label: "Data Keluarga", icon: Users, color: "from-green-500 to-emerald-500", route: null },
-    { key: "pengukuran", label: "Pengukuran", icon: Activity, color: "from-orange-500 to-yellow-500", route: null },
-    { key: "petugas", label: "Petugas", icon: UserCog, color: "from-indigo-500 to-purple-500", route: null },
-    { key: "desa", label: "Desa", icon: MapPin, color: "from-teal-500 to-green-500", route: null },
-    { key: "rekap", label: "Rekap Data", icon: FileText, color: "from-violet-500 to-purple-500", route: null },
+    { key: "pengukuran", label: "Pengukuran", icon: Activity, color: "from-orange-500 to-yellow-500", route: "/pengukurans" },
+    { key: "petugas", label: "Petugas", icon: UserCog, color: "from-indigo-500 to-purple-500", route: "/petugaskesehatans" },
+    { key: "desa", label: "Desa", icon: MapPin, color: "from-teal-500 to-green-500", route: "/desas" },
+    { key: "rekap", label: "Rekap Data", icon: FileText, color: "from-violet-500 to-purple-500", route: "/rekaps" },
     { key: "riwayat", label: "Riwayat", icon: Clock, color: "from-amber-500 to-orange-500", route: "/riwayat_kesehatans" },
     { key: "gizi", label: "Status Gizi", icon: TrendingUp, color: "from-emerald-500 to-teal-500", route: "/status_gizis" },
-    { key: "stunting", label: "Pendataan Stunting", icon: BookOpen, color: "from-red-500 to-pink-500", route: null },
-    { key: "posyandu", label: "Posyandu", icon: Building2, color: "from-emerald-500 to-cyan-500", route: null },
+    { key: "stunting", label: "Pendataan Stunting", icon: BookOpen, color: "from-red-500 to-pink-500", route: "/pendataan_stuntings" },
+    { key: "posyandu", label: "Posyandu", icon: Building2, color: "from-emerald-500 to-cyan-500", route: "/posyandus" },
   ];
 
   const kategoriOptions = [
@@ -126,13 +149,21 @@ export default function StatusGiziIndex() {
     { value: "Normal", label: "Normal", color: "text-green-600" },
     { value: "Rendah", label: "Rendah", color: "text-yellow-600" },
   ];
-const handleMenuClick = (key: string, route: string | null) => {
-  if (route) {
-    router.visit(route);
-  } else {
-    setMenuAktif(key);
-  }
-};
+
+  const handleMenuClick = (key: string, route: string | null) => {
+    if (route) {
+      router.visit(route);
+    } else {
+      setMenuAktif(key);
+    }
+  };
+
+  const handleLogout = () => {
+    if (confirm("Apakah Anda yakin ingin logout?")) {
+      localStorage.removeItem('currentUser');
+      window.location.href = '/login';
+    }
+  };
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -341,6 +372,31 @@ const handleMenuClick = (key: string, route: string | null) => {
 
       {/* MAIN */}
       <main className="flex-1 p-8">
+        {/* USER INFO BOX */}
+        {currentUser && (
+          <div className="mb-6 bg-gradient-to-r from-teal-500 via-emerald-500 to-cyan-600 rounded-2xl shadow-2xl p-6 text-white animate-[fadeIn_0.5s_ease-out]">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center border-2 border-white/30 shadow-lg">
+                  <User size={32} className="text-white" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium opacity-90 mb-1">Selamat Datang, {currentUser.role.charAt(0).toUpperCase() + currentUser.role.slice(1)}</p>
+                  <h3 className="text-2xl font-bold mb-1">{currentUser.name}</h3>
+                  <p className="text-sm opacity-80">{currentUser.email}</p>
+                </div>
+              </div>
+              <button
+                onClick={handleLogout}
+                className="bg-white/20 hover:bg-white/30 backdrop-blur-sm px-6 py-3 rounded-xl font-semibold transition-all duration-300 flex items-center gap-2 shadow-lg hover:scale-105 border border-white/30"
+              >
+                <LogOut size={20} />
+                Logout
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* DASHBOARD */}
         {menuAktif === "dashboard" && (
           <div className="bg-white/80 backdrop-blur-xl rounded-3xl p-8 shadow-2xl border border-white/20 relative overflow-hidden">

@@ -2,38 +2,51 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use App\Models\User;
+use App\Models\Balita;
+use Inertia\Inertia;
+use Illuminate\Support\Facades\Log;
 
 class DashboardController extends Controller
 {
-    /**
-     * Show the application dashboard.
-     */
     public function index()
     {
-        $user = Auth::user();
+        try {
+            // Ambil semua data balita
+            $balitas = Balita::all();
 
-        // Data statistik untuk dashboard berdasarkan role
-        if ($user->role === 'admin') {
-            // Statistik untuk Admin (Full Access)
-            $stats = [
-                'total_users' => User::count(),
-                'total_kader' => User::where('role', 'kader')->count(),
-                'total_admin' => User::where('role', 'admin')->count(),
-                'active_sessions' => User::whereNotNull('last_login_at')->count(),
-            ];
-        } else {
-            // Statistik untuk Kader (Limited Access)
-            $stats = [
-                'total_users' => 0, // Kader tidak perlu tahu total user
-                'my_reports' => 0, // Jumlah laporan yang dibuat kader
-                'pending_tasks' => 0, // Task yang belum selesai
-                'completed_tasks' => 0, // Task yang sudah selesai
-            ];
+            // Hitung statistik
+            $totalAnak = $balitas->count();
+            $lakiLaki = $balitas->where('jenis_kelamin', 'L')->count();
+            $perempuan = $balitas->where('jenis_kelamin', 'P')->count();
+            $totalKeluarga = $balitas->pluck('keluarga_id')->unique()->count();
+
+            // Log untuk debugging (bisa dilihat di storage/logs/laravel.log)
+            Log::info('Dashboard Data:', [
+                'totalAnak' => $totalAnak,
+                'lakiLaki' => $lakiLaki,
+                'perempuan' => $perempuan,
+                'totalKeluarga' => $totalKeluarga,
+            ]);
+
+            // Kirim data ke frontend
+            return Inertia::render('Dashboard/Dashboard-index', [
+                'totalAnak' => $totalAnak,
+                'lakiLaki' => $lakiLaki,
+                'perempuan' => $perempuan,
+                'totalKeluarga' => $totalKeluarga,
+            ]);
+
+        } catch (\Exception $e) {
+            // Log error
+            Log::error('Dashboard Error: ' . $e->getMessage());
+
+            // Kirim data kosong jika ada error
+            return Inertia::render('Dashboard/Dashboard-index', [
+                'totalAnak' => 0,
+                'lakiLaki' => 0,
+                'perempuan' => 0,
+                'totalKeluarga' => 0,
+            ]);
         }
-
-        return view('dashboard', compact('user', 'stats'));
     }
 }
